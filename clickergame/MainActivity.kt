@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.clickergame.ui.theme.ClickergameTheme
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.saveable.rememberSaveable
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,10 +42,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ClickerGame(modifier: Modifier = Modifier) {
 
-    var counter by remember { mutableIntStateOf(0) }
-    var timeLeft by remember { mutableIntStateOf(60) }
-    var gameStarted by remember { mutableStateOf(false) }
-    var gameFinished by remember { mutableStateOf(false) }
+    var counter by rememberSaveable { mutableIntStateOf(0) }
+    var timeLeft by rememberSaveable { mutableIntStateOf(60) }
+    var gameStarted by rememberSaveable { mutableStateOf(false) }
+    var gameFinished by rememberSaveable { mutableStateOf(false) }
 
     // Countdown timer
     LaunchedEffect(gameStarted, gameFinished) {
