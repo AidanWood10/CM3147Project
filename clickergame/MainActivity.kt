@@ -53,16 +53,48 @@ fun MainScreen() {
         mutableIntStateOf(0)
     }
 
+    // SHARED SCORE
     var counter by rememberSaveable {
         mutableIntStateOf(0)
     }
 
+    // SHARED MULTIPLIER
     var multiplier by rememberSaveable {
         mutableIntStateOf(1)
     }
 
+    // PURCHASED ITEMS
     var purchasedItems by rememberSaveable {
         mutableStateOf(setOf<String>())
+    }
+
+    // SHARED TIMER
+    var timeLeft by rememberSaveable {
+        mutableIntStateOf(60)
+    }
+
+    var gameStarted by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var gameFinished by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    // COUNTDOWN TIMER
+    // This stays active when switching screens.
+    LaunchedEffect(gameStarted, gameFinished) {
+
+        if (gameStarted && !gameFinished) {
+
+            while (timeLeft > 0) {
+                delay(1000L)
+                timeLeft--
+            }
+
+            gameFinished = true
+            gameStarted = false
+        }
     }
 
     Scaffold(
@@ -101,13 +133,21 @@ fun MainScreen() {
 
         when (selectedScreen) {
 
+            // GAME SCREEN
             0 -> ClickerGame(
                 modifier = Modifier.padding(innerPadding),
                 counter = counter,
                 onCounterChange = { counter = it },
-                multiplier = multiplier
+                multiplier = multiplier,
+                timeLeft = timeLeft,
+                gameStarted = gameStarted,
+                gameFinished = gameFinished,
+                onGameStartedChange = { gameStarted = it },
+                onGameFinishedChange = { gameFinished = it },
+                onTimeLeftChange = { timeLeft = it }
             )
 
+            // ITEMS SHOP
             1 -> ItemScreen(
                 modifier = Modifier.padding(innerPadding),
                 counter = counter,
@@ -139,35 +179,14 @@ fun ClickerGame(
     modifier: Modifier = Modifier,
     counter: Int,
     onCounterChange: (Int) -> Unit,
-    multiplier: Int
+    multiplier: Int,
+    timeLeft: Int,
+    gameStarted: Boolean,
+    gameFinished: Boolean,
+    onGameStartedChange: (Boolean) -> Unit,
+    onGameFinishedChange: (Boolean) -> Unit,
+    onTimeLeftChange: (Int) -> Unit
 ) {
-
-    var timeLeft by rememberSaveable {
-        mutableIntStateOf(60)
-    }
-
-    var gameStarted by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    var gameFinished by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    // COUNTDOWN TIMER
-    LaunchedEffect(gameStarted, gameFinished) {
-
-        if (gameStarted && !gameFinished) {
-
-            while (timeLeft > 0) {
-                delay(1000L)
-                timeLeft--
-            }
-
-            gameFinished = true
-            gameStarted = false
-        }
-    }
 
     val configuration = LocalConfiguration.current
 
@@ -212,7 +231,7 @@ fun ClickerGame(
                     if (!gameFinished) {
 
                         if (!gameStarted) {
-                            gameStarted = true
+                            onGameStartedChange(true)
                         }
 
                         onCounterChange(counter + multiplier)
@@ -270,9 +289,9 @@ fun ClickerGame(
 
                     Button(
                         onClick = {
-                            timeLeft = 60
-                            gameStarted = false
-                            gameFinished = false
+                            onTimeLeftChange(60)
+                            onGameStartedChange(false)
+                            onGameFinishedChange(false)
                         }
                     ) {
                         Text("PLAY AGAIN")
@@ -319,7 +338,7 @@ fun ClickerGame(
                     if (!gameFinished) {
 
                         if (!gameStarted) {
-                            gameStarted = true
+                            onGameStartedChange(true)
                         }
 
                         onCounterChange(counter + multiplier)
@@ -383,9 +402,9 @@ fun ClickerGame(
 
                     Button(
                         onClick = {
-                            timeLeft = 60
-                            gameStarted = false
-                            gameFinished = false
+                            onTimeLeftChange(60)
+                            onGameStartedChange(false)
+                            onGameFinishedChange(false)
                         }
                     ) {
                         Text(
