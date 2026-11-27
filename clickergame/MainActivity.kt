@@ -6,9 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
@@ -24,6 +24,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalConfiguration
 import com.example.clickergame.ui.theme.ClickergameTheme
 import kotlinx.coroutines.delay
+
+// ITEM DATA
+data class GameItem(
+    val name: String,
+    val cost: Int,
+    val multiplier: Int
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +51,18 @@ fun MainScreen() {
 
     var selectedScreen by rememberSaveable {
         mutableIntStateOf(0)
+    }
+
+    var counter by rememberSaveable {
+        mutableIntStateOf(0)
+    }
+
+    var multiplier by rememberSaveable {
+        mutableIntStateOf(1)
+    }
+
+    var purchasedItems by rememberSaveable {
+        mutableStateOf(setOf<String>())
     }
 
     Scaffold(
@@ -83,24 +102,45 @@ fun MainScreen() {
         when (selectedScreen) {
 
             0 -> ClickerGame(
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
+                counter = counter,
+                onCounterChange = { counter = it },
+                multiplier = multiplier
             )
 
             1 -> ItemScreen(
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
+                counter = counter,
+                multiplier = multiplier,
+                purchasedItems = purchasedItems,
+                onPurchase = { item ->
+
+                    if (
+                        counter >= item.cost &&
+                        item.name !in purchasedItems
+                    ) {
+
+                        counter -= item.cost
+
+                        multiplier *= item.multiplier
+
+                        purchasedItems =
+                            purchasedItems + item.name
+                    }
+                }
             )
         }
     }
 }
 
-
 // CLICKER GAME SCREEN
 @Composable
-fun ClickerGame(modifier: Modifier = Modifier) {
-
-    var counter by rememberSaveable {
-        mutableIntStateOf(0)
-    }
+fun ClickerGame(
+    modifier: Modifier = Modifier,
+    counter: Int,
+    onCounterChange: (Int) -> Unit,
+    multiplier: Int
+) {
 
     var timeLeft by rememberSaveable {
         mutableIntStateOf(60)
@@ -114,7 +154,7 @@ fun ClickerGame(modifier: Modifier = Modifier) {
         mutableStateOf(false)
     }
 
-    // Countdown timer
+    // COUNTDOWN TIMER
     LaunchedEffect(gameStarted, gameFinished) {
 
         if (gameStarted && !gameFinished) {
@@ -146,7 +186,7 @@ fun ClickerGame(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
 
-            // Timer on the left
+            // TIMER
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -166,14 +206,16 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                 )
             }
 
-            // Clicking button in the centre
+            // TAP BUTTON
             Button(
                 onClick = {
                     if (!gameFinished) {
+
                         if (!gameStarted) {
                             gameStarted = true
                         }
-                        counter++
+
+                        onCounterChange(counter + multiplier)
                     }
                 },
 
@@ -185,7 +227,6 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                 ),
 
                 enabled = !gameFinished
-
             ) {
 
                 Text(
@@ -197,7 +238,7 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                 )
             }
 
-            // Score on the right
+            // SCORE
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -214,6 +255,11 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold
                 )
 
+                Text(
+                    text = "Multiplier: ${multiplier}x",
+                    color = Color(0xFF2196F3)
+                )
+
                 if (gameFinished) {
 
                     Text(
@@ -224,7 +270,6 @@ fun ClickerGame(modifier: Modifier = Modifier) {
 
                     Button(
                         onClick = {
-                            counter = 0
                             timeLeft = 60
                             gameStarted = false
                             gameFinished = false
@@ -248,7 +293,7 @@ fun ClickerGame(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.SpaceBetween
         ) {
 
-            // Timer at the top
+            // TIMER
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -268,14 +313,16 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                 )
             }
 
-            // Main clicking button
+            // TAP BUTTON
             Button(
                 onClick = {
                     if (!gameFinished) {
+
                         if (!gameStarted) {
                             gameStarted = true
                         }
-                        counter++
+
+                        onCounterChange(counter + multiplier)
                     }
                 },
 
@@ -287,7 +334,6 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                 ),
 
                 enabled = !gameFinished
-
             ) {
 
                 Text(
@@ -299,7 +345,7 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                 )
             }
 
-            // Counter at the bottom
+            // SCORE
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -314,6 +360,12 @@ fun ClickerGame(modifier: Modifier = Modifier) {
                     text = "$counter",
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "Multiplier: ${multiplier}x",
+                    fontSize = 18.sp,
+                    color = Color(0xFF2196F3)
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -331,7 +383,6 @@ fun ClickerGame(modifier: Modifier = Modifier) {
 
                     Button(
                         onClick = {
-                            counter = 0
                             timeLeft = 60
                             gameStarted = false
                             gameFinished = false
@@ -355,22 +406,28 @@ fun ClickerGame(modifier: Modifier = Modifier) {
     }
 }
 
-
-// ITEMS SCREEN
+// ITEMS SHOP SCREEN
 @Composable
-fun ItemScreen(modifier: Modifier = Modifier) {
+fun ItemScreen(
+    modifier: Modifier = Modifier,
+    counter: Int,
+    multiplier: Int,
+    purchasedItems: Set<String>,
+    onPurchase: (GameItem) -> Unit
+) {
 
     val itemList = listOf(
-        "Apple",
-        "Banana",
-        "Orange",
-        "Grapes",
-        "Strawberry",
-        "Watermelon",
-        "Pineapple",
-        "Mango",
-        "Blueberry",
-        "Kiwi"
+
+        GameItem("Apple", 10, 2),
+        GameItem("Banana", 25, 2),
+        GameItem("Orange", 50, 2),
+        GameItem("Grapes", 100, 2),
+        GameItem("Strawberry", 200, 2),
+        GameItem("Watermelon", 400, 2),
+        GameItem("Pineapple", 800, 2),
+        GameItem("Mango", 1500, 2),
+        GameItem("Blueberry", 3000, 2),
+        GameItem("Kiwi", 5000, 2)
     )
 
     Column(
@@ -380,27 +437,91 @@ fun ItemScreen(modifier: Modifier = Modifier) {
     ) {
 
         Text(
-            text = "My Items",
+            text = "ITEM SHOP",
             fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 16.dp)
+            fontWeight = FontWeight.Bold
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // CURRENT SCORE
+        Text(
+            text = "Your Score: $counter",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        // CURRENT MULTIPLIER
+        Text(
+            text = "Current Multiplier: ${multiplier}x",
+            fontSize = 18.sp,
+            color = Color(0xFF2196F3)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
 
             items(itemList) { item ->
+
+                val isPurchased =
+                    item.name in purchasedItems
 
                 Card(
                     modifier = Modifier.fillMaxWidth()
                 ) {
 
-                    Text(
-                        text = item,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(20.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+
+                        horizontalArrangement =
+                            Arrangement.SpaceBetween,
+
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
+
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+
+                            Text(
+                                text = item.name,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text(
+                                text = "Cost: ${item.cost} points"
+                            )
+
+                            Text(
+                                text = "Multiplier: x${item.multiplier}",
+                                color = Color(0xFF2196F3)
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                onPurchase(item)
+                            },
+
+                            enabled = counter >= item.cost &&
+                                    !isPurchased
+                        ) {
+
+                            Text(
+                                text = if (isPurchased)
+                                    "OWNED"
+                                else
+                                    "BUY"
+                            )
+                        }
+                    }
                 }
             }
         }
