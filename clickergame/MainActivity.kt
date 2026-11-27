@@ -19,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.example.clickergame.ui.theme.ClickergameTheme
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 
 @Composable
 fun ClickerGame(modifier: Modifier = Modifier) {
@@ -59,113 +61,197 @@ fun ClickerGame(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
-        // Timer at the top
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
+    if (isLandscape) {
+
+        // LANDSCAPE LAYOUT
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "TIME LEFT",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
 
-            Text(
-                text = "$timeLeft",
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (timeLeft <= 10) Color.Red else Color.Black
-            )
-        }
-
-        // Main clicking button
-        Button(
-            onClick = {
-                if (!gameFinished) {
-                    if (!gameStarted) {
-                        gameStarted = true
-                    }
-                    counter++
-                }
-            },
-            modifier = Modifier.size(220.dp),
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF2196F3)
-            ),
-            enabled = !gameFinished
-        ) {
-            Text(
-                text = if (gameFinished) "FINISHED"
-                else "TAP!",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        // Counter at the bottom
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "YOUR SCORE",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "$counter",
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Game over message and restart button
-            if (gameFinished) {
+            // Timer on the left
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Text(
-                    text = "TIME'S UP!",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Red
+                    text = "TIME LEFT",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    onClick = {
-                        counter = 0
-                        timeLeft = 60
-                        gameStarted = false
-                        gameFinished = false
-                    }
-                ) {
-                    Text(
-                        text = "PLAY AGAIN",
-                        fontSize = 18.sp
-                    )
-                }
-            } else if (!gameStarted) {
                 Text(
-                    text = "Press the button to start!",
-                    fontSize = 14.sp
+                    text = "$timeLeft",
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (timeLeft <= 10) Color.Red else Color.Black
                 )
             }
-        }
-    }
-}
 
-@Preview(showBackground = true)
-@Composable
-fun ClickerGamePreview() {
-    ClickergameTheme {
-        ClickerGame()
+            // Clicking button in the centre
+            Button(
+                onClick = {
+                    if (!gameFinished) {
+                        if (!gameStarted) {
+                            gameStarted = true
+                        }
+                        counter++
+                    }
+                },
+                modifier = Modifier.size(160.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2196F3)
+                ),
+                enabled = !gameFinished
+            ) {
+                Text(
+                    text = if (gameFinished) "FINISHED" else "TAP!",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Score on the right
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "YOUR SCORE",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "$counter",
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (gameFinished) {
+                    Text(
+                        text = "TIME'S UP!",
+                        color = Color.Red,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Button(
+                        onClick = {
+                            counter = 0
+                            timeLeft = 60
+                            gameStarted = false
+                            gameFinished = false
+                        }
+                    ) {
+                        Text("PLAY AGAIN")
+                    }
+                }
+            }
+        }
+
+    } else {
+
+        // PORTRAIT LAYOUT
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+
+            // Timer at the top
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "TIME LEFT",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "$timeLeft",
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (timeLeft <= 10) Color.Red else Color.Black
+                )
+            }
+
+            // Main clicking button
+            Button(
+                onClick = {
+                    if (!gameFinished) {
+                        if (!gameStarted) {
+                            gameStarted = true
+                        }
+                        counter++
+                    }
+                },
+                modifier = Modifier.size(220.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2196F3)
+                ),
+                enabled = !gameFinished
+            ) {
+                Text(
+                    text = if (gameFinished) "FINISHED" else "TAP!",
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Counter at the bottom
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "YOUR SCORE",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "$counter",
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (gameFinished) {
+                    Text(
+                        text = "TIME'S UP!",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Red
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Button(
+                        onClick = {
+                            counter = 0
+                            timeLeft = 60
+                            gameStarted = false
+                            gameFinished = false
+                        }
+                    ) {
+                        Text("PLAY AGAIN", fontSize = 18.sp)
+                    }
+                } else if (!gameStarted) {
+                    Text(
+                        text = "Press the button to start!",
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
     }
 }
