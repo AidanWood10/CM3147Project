@@ -22,6 +22,16 @@ class GameViewModel : ViewModel() {
 
     private var timerJob: Job? = null
 
+    private val firebaseRepository = FirebaseRepository()
+
+    private val playerName = "Player"
+
+    private val _leaderboard =
+        MutableStateFlow<List<LeaderboardEntry>>(emptyList())
+
+    val leaderboard: StateFlow<List<LeaderboardEntry>> =
+        _leaderboard.asStateFlow()
+
     // HANDLE PLAYER TAP
     fun onTap() {
 
@@ -53,6 +63,7 @@ class GameViewModel : ViewModel() {
     }
 
     // START COUNTDOWN TIMER
+
     private fun startTimer() {
 
         timerJob?.cancel()
@@ -63,9 +74,15 @@ class GameViewModel : ViewModel() {
 
                 delay(1000L)
 
+                var shouldUpload = false
+                var finalScore = 0
+
                 _uiState.update { state ->
 
                     if (state.timeLeft <= 1) {
+
+                        finalScore = state.counter
+                        shouldUpload = true
 
                         state.copy(
                             timeLeft = 0,
@@ -81,13 +98,34 @@ class GameViewModel : ViewModel() {
                     }
                 }
 
-                // Stop timer when time reaches zero
-                if (_uiState.value.gameFinished) {
+                if (shouldUpload) {
+
+                    try {
+
+                        firebaseRepository.uploadScore(
+                            playerName = playerName,
+                            score = finalScore
+                        )
+
+                        _uiState.update {
+                            it.copy(scoreUploaded = true)
+                        }
+
+                    } catch (e: Exception) {
+
+                        _uiState.update {
+                            it.copy(
+                                uploadError = e.message
+                            )
+                        }
+                    }
+
                     break
                 }
             }
         }
     }
+
 
     // PURCHASE ITEM
     fun purchaseItem(item: GameItem) {
@@ -115,6 +153,28 @@ class GameViewModel : ViewModel() {
         }
     }
 
+    fun loadLeaderboard() {
+
+        viewModelScope.launch {
+
+            try {
+
+                _leaderboard.value =
+                    firebaseRepository.getLeaderboard()
+
+            } catch (e: Exception) {
+
+                e.printStackTrace()
+
+                android.util.Log.e(
+                    "FirebaseLeaderboard",
+                    "Failed to load leaderboard",
+                    e
+                )
+            }
+        }
+    }
+
     // RESTART GAME
     fun restartGame() {
 
@@ -124,9 +184,14 @@ class GameViewModel : ViewModel() {
         _uiState.update { state ->
 
             state.copy(
+                counter = 0,
+                multiplier = 1,
+                purchasedItems = emptySet(),
                 timeLeft = 60,
                 gameStarted = false,
-                gameFinished = false
+                gameFinished = false,
+                scoreUploaded = false,
+                uploadError = null
             )
         }
     }
