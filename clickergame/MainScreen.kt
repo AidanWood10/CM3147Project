@@ -23,10 +23,8 @@ fun MainScreen(
         mutableIntStateOf(0)
     }
 
-    // Observe game state
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Observe leaderboard state
     val leaderboard by viewModel.leaderboard.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -36,7 +34,6 @@ fun MainScreen(
 
             NavigationBar {
 
-                // GAME TAB
                 NavigationBarItem(
                     selected = selectedScreen == 0,
                     onClick = {
@@ -53,7 +50,6 @@ fun MainScreen(
                     }
                 )
 
-                // ITEMS TAB
                 NavigationBarItem(
                     selected = selectedScreen == 1,
                     onClick = {
@@ -70,7 +66,6 @@ fun MainScreen(
                     }
                 )
 
-                // LEADERBOARD TAB
                 NavigationBarItem(
                     selected = selectedScreen == 2,
                     onClick = {
@@ -94,22 +89,20 @@ fun MainScreen(
 
         when (selectedScreen) {
 
-            // GAME SCREEN
             0 -> ClickerGame(
                 modifier = Modifier.padding(innerPadding),
                 uiState = uiState,
                 onTap = viewModel::onTap,
-                onRestart = viewModel::restartGame
+                onRestart = viewModel::restartGame,
+                onRetryUpload = viewModel::retryUpload
             )
 
-            // ITEM SHOP
             1 -> ItemScreen(
                 modifier = Modifier.padding(innerPadding),
                 uiState = uiState,
                 onPurchase = viewModel::purchaseItem
             )
 
-            // LEADERBOARD SCREEN
             2 -> LeaderboardScreen(
                 leaderboard = leaderboard,
                 onRefresh = viewModel::loadLeaderboard

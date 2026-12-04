@@ -18,7 +18,8 @@ fun ClickerGame(
     modifier: Modifier = Modifier,
     uiState: GameUiState,
     onTap: () -> Unit,
-    onRestart: () -> Unit
+    onRestart: () -> Unit,
+    onRetryUpload: () -> Unit
 ) {
 
     val configuration = LocalConfiguration.current
@@ -100,6 +101,12 @@ fun ClickerGame(
                 Text(
                     text = "Multiplier: ${uiState.multiplier}x",
                     color = Color(0xFF2196F3)
+                )
+
+                // UPLOAD STATUS
+                UploadStatus(
+                    uiState = uiState,
+                    onRetryUpload = onRetryUpload
                 )
 
                 if (uiState.gameFinished) {
@@ -198,6 +205,14 @@ fun ClickerGame(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                // UPLOAD STATUS
+                UploadStatus(
+                    uiState = uiState,
+                    onRetryUpload = onRetryUpload
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 if (uiState.gameFinished) {
 
                     Text(
@@ -225,6 +240,81 @@ fun ClickerGame(
                         text = "Press the button to start!",
                         fontSize = 14.sp
                     )
+                }
+            }
+        }
+    }
+}
+
+// SCORE UPLOAD STATUS
+@Composable
+fun UploadStatus(
+    uiState: GameUiState,
+    onRetryUpload: () -> Unit
+) {
+
+    when {
+
+        // UPLOADING
+        uiState.isUploadingScore -> {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    text = "Uploading score...",
+                    color = Color(0xFF2196F3),
+                    fontSize = 14.sp
+                )
+            }
+        }
+
+        // UPLOAD SUCCESS
+        uiState.scoreUploaded -> {
+
+            Text(
+                text = "Score successfully saved!",
+                color = Color(0xFF2E7D32),
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+        }
+
+        // UPLOAD FAILED
+        uiState.uploadError != null -> {
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+
+                Text(
+                    text = "Score upload failed!",
+                    color = Color.Red,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+
+                Text(
+                    text = uiState.uploadError,
+                    color = Color.Red,
+                    fontSize = 12.sp
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Button(
+                    onClick = onRetryUpload
+                ) {
+
+                    Text("RETRY UPLOAD")
                 }
             }
         }

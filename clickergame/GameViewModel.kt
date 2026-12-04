@@ -13,35 +13,33 @@ import kotlinx.coroutines.launch
 
 class GameViewModel : ViewModel() {
 
-    // PRIVATE UI STATE
     private val _uiState = MutableStateFlow(GameUiState())
+    val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
-    // PUBLIC UI STATE
-    val uiState: StateFlow<GameUiState> =
-        _uiState.asStateFlow()
+    private val _leaderboard =
+        MutableStateFlow(LeaderboardUiState())
 
-    private var timerJob: Job? = null
+    val leaderboard: StateFlow<LeaderboardUiState> =
+        _leaderboard.asStateFlow()
 
     private val firebaseRepository = FirebaseRepository()
 
+    private var timerJob: Job? = null
+    private var leaderboardJob: Job? = null
+    private var uploadJob: Job? = null
+
     private val playerName = "Player"
 
-    private val _leaderboard =
-        MutableStateFlow<List<LeaderboardEntry>>(emptyList())
+    private var pendingScore: Int? = null
 
-    val leaderboard: StateFlow<List<LeaderboardEntry>> =
-        _leaderboard.asStateFlow()
-
-    // HANDLE PLAYER TAP
+    // PLAYER TAP
     fun onTap() {
 
-        val currentState = _uiState.value
+        val state = _uiState.value
 
-        if (currentState.gameFinished) return
+        if (state.gameFinished) return
 
-        // Start the game on the first tap
-        if (!currentState.gameStarted) {
-
+        if (!state.gameStarted) {
             _uiState.update {
                 it.copy(gameStarted = true)
             }
@@ -49,83 +47,114 @@ class GameViewModel : ViewModel() {
             startTimer()
         }
 
-        // Increase score using multiplier
-        _uiState.update { state ->
-
-            if (state.gameFinished) {
-                state
-            } else {
-                state.copy(
-                    counter = state.counter + state.multiplier
-                )
-            }
+        _uiState.update {
+            if (it.gameFinished) it
+            else it.copy(counter = it.counter + it.multiplier)
         }
     }
 
-    // START COUNTDOWN TIMER
-
+    // COUNTDOWN TIMER
     private fun startTimer() {
 
         timerJob?.cancel()
 
         timerJob = viewModelScope.launch {
 
-            while (true) {
+            while (_uiState.value.timeLeft > 0) {
 
                 delay(1000L)
 
-                var shouldUpload = false
-                var finalScore = 0
+                val current = _uiState.value
 
-                _uiState.update { state ->
+                if (current.timeLeft <= 1) {
 
-                    if (state.timeLeft <= 1) {
+                    val finalScore = current.counter
 
-                        finalScore = state.counter
-                        shouldUpload = true
+                    pendingScore = finalScore
 
-                        state.copy(
+                    _uiState.update {
+                        it.copy(
                             timeLeft = 0,
                             gameFinished = true,
                             gameStarted = false
                         )
-
-                    } else {
-
-                        state.copy(
-                            timeLeft = state.timeLeft - 1
-                        )
                     }
-                }
 
-                if (shouldUpload) {
-
-                    try {
-
-                        firebaseRepository.uploadScore(
-                            playerName = playerName,
-                            score = finalScore
-                        )
-
-                        _uiState.update {
-                            it.copy(scoreUploaded = true)
-                        }
-
-                    } catch (e: Exception) {
-
-                        _uiState.update {
-                            it.copy(
-                                uploadError = e.message
-                            )
-                        }
-                    }
+                    uploadFinalScore(finalScore)
 
                     break
+
+                } else {
+
+                    _uiState.update {
+                        it.copy(timeLeft = it.timeLeft - 1)
+                    }
                 }
             }
         }
     }
 
+    // UPLOAD FINAL SCORE
+    private fun uploadFinalScore(score: Int) {
+
+        if (uploadJob?.isActive == true) return
+
+        _uiState.update {
+            it.copy(
+                isUploadingScore = true,
+                scoreUploaded = false,
+                uploadError = null
+            )
+        }
+
+        uploadJob = viewModelScope.launch {
+
+            try {
+
+                firebaseRepository.uploadScore(
+                    playerName = playerName,
+                    score = score
+                )
+
+                _uiState.update {
+                    it.copy(
+                        isUploadingScore = false,
+                        scoreUploaded = true,
+                        uploadError = null
+                    )
+                }
+
+                pendingScore = null
+
+                // Refresh leaderboard after successful upload
+                loadLeaderboard()
+
+            } catch (e: Exception) {
+
+                android.util.Log.e(
+                    "FirebaseUpload",
+                    "Score upload failed",
+                    e
+                )
+
+                _uiState.update {
+                    it.copy(
+                        isUploadingScore = false,
+                        scoreUploaded = false,
+                        uploadError = friendlyError(e)
+                    )
+                }
+            }
+        }
+    }
+
+    // RETRY FAILED UPLOAD
+    fun retryUpload() {
+
+        val score = pendingScore ?: return
+
+        uploadFinalScore(score)
+    }
 
     // PURCHASE ITEM
     fun purchaseItem(item: GameItem) {
@@ -134,17 +163,14 @@ class GameViewModel : ViewModel() {
 
             if (
                 state.counter >= item.cost &&
-                item.name !in state.purchasedItems
+                item.name !in state.purchasedItems &&
+                !state.gameFinished
             ) {
 
                 state.copy(
                     counter = state.counter - item.cost,
-
-                    multiplier =
-                        state.multiplier * item.multiplier,
-
-                    purchasedItems =
-                        state.purchasedItems + item.name
+                    multiplier = state.multiplier * item.multiplier,
+                    purchasedItems = state.purchasedItems + item.name
                 )
 
             } else {
@@ -153,25 +179,75 @@ class GameViewModel : ViewModel() {
         }
     }
 
+    // LOAD LEADERBOARD
     fun loadLeaderboard() {
 
-        viewModelScope.launch {
+        if (leaderboardJob?.isActive == true) return
+
+        leaderboardJob = viewModelScope.launch {
+
+            _leaderboard.update {
+                it.copy(
+                    isLoading = true,
+                    error = null
+                )
+            }
 
             try {
 
-                _leaderboard.value =
+                val entries =
                     firebaseRepository.getLeaderboard()
 
-            } catch (e: Exception) {
+                _leaderboard.value = LeaderboardUiState(
+                    entries = entries,
+                    isLoading = false,
+                    error = null
+                )
 
-                e.printStackTrace()
+            } catch (e: Exception) {
 
                 android.util.Log.e(
                     "FirebaseLeaderboard",
                     "Failed to load leaderboard",
                     e
                 )
+
+                _leaderboard.update {
+                    it.copy(
+                        isLoading = false,
+                        error = friendlyError(e)
+                    )
+                }
             }
+        }
+    }
+
+    // FRIENDLY ERROR MESSAGES
+    private fun friendlyError(e: Exception): String {
+
+        val message = e.message.orEmpty()
+
+        return when {
+            message.contains("Unable to resolve host", true) ->
+                "No internet connection. Please check your connection."
+
+            message.contains("SocketTimeoutException", true) ->
+                "The server took too long to respond. Please try again."
+
+            message.contains("Permission denied", true) ||
+                    message.contains("401") ||
+                    message.contains("403") ->
+                "Firebase access was denied. Please check your database rules."
+
+            message.contains("404") ->
+                "The Firebase database could not be found. Check your database URL."
+
+            message.contains("500") ||
+                    message.contains("503") ->
+                "Firebase is temporarily unavailable. Please try again later."
+
+            else ->
+                "Something went wrong. Please try again."
         }
     }
 
@@ -179,25 +255,20 @@ class GameViewModel : ViewModel() {
     fun restartGame() {
 
         timerJob?.cancel()
+        uploadJob?.cancel()
+
         timerJob = null
+        uploadJob = null
+        pendingScore = null
 
-        _uiState.update { state ->
+        _uiState.value = GameUiState()
 
-            state.copy(
-                counter = 0,
-                multiplier = 1,
-                purchasedItems = emptySet(),
-                timeLeft = 60,
-                gameStarted = false,
-                gameFinished = false,
-                scoreUploaded = false,
-                uploadError = null
-            )
-        }
     }
 
     override fun onCleared() {
         super.onCleared()
         timerJob?.cancel()
+        leaderboardJob?.cancel()
+        uploadJob?.cancel()
     }
 }

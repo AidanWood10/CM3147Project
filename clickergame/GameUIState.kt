@@ -6,9 +6,15 @@ data class GameUiState(
     val multiplier: Int = 1,
     val purchasedItems: Set<String> = emptySet(),
     val timeLeft: Int = 60,
-    val scoreUploaded: Boolean = false,
-    val uploadError: String? = null,
     val gameStarted: Boolean = false,
-    val gameFinished: Boolean = false
+    val gameFinished: Boolean = false,
+    val scoreUploaded: Boolean = false,
+    val isUploadingScore: Boolean = false,
+    val uploadError: String? = null
+)
 
+data class LeaderboardUiState(
+    val entries: List<LeaderboardEntry> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null
 )
